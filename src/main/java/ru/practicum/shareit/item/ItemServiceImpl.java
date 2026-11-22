@@ -19,7 +19,9 @@ import ru.practicum.shareit.item.dto.CommentDto;
 import ru.practicum.shareit.item.model.Comment;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -36,29 +38,50 @@ public class ItemServiceImpl implements ItemService {
     public List<ItemDto> findByOwner(Long userId) {
         checkUserExists(userId);
 
+        List<Item> items = itemRepository.findAllByOwnerId(userId);
+        if (items.isEmpty()) {
+            return List.of();
+        }
+
         LocalDateTime now = LocalDateTime.now();
 
-        return itemRepository.findAllByOwnerId(userId).stream()
-                .map(item -> {
-                    ItemDto dto = ItemMapper.toItemDto(item);
+        List<Comment> allComments = commentRepository.findAllByItemOwnerId(userId);
+        Map<Long, List<CommentDto>> commentsByItemId = allComments.stream()
+                .collect(Collectors.groupingBy(
+                        comment -> comment.getItem().getId(),
+                        Collectors.mapping(CommentMapper::toCommentDto, Collectors.toList())
+                ));
 
-                    dto.setComments(commentRepository.findAllByItemId(item.getId()).stream()
-                            .map(CommentMapper::toCommentDto)
-                            .collect(Collectors.toList()));
+        List<Booking> allBookings = bookingRepository.findAllByItemOwnerIdOrderByStartDesc(userId);
+        Map<Long, List<Booking>> bookingsByItemId = allBookings.stream()
+                .collect(Collectors.groupingBy(booking -> booking.getItem().getId()));
 
-                    List<Booking> lastBookings = bookingRepository.findLastBookingForItem(item.getId(), now);
-                    if (!lastBookings.isEmpty()) {
-                        dto.setLastBooking(BookingMapper.toShortDto(lastBookings.get(0)));
-                    }
+        return items.stream().map(item -> {
+            ItemDto dto = ItemMapper.toItemDto(item);
 
-                    List<Booking> nextBookings = bookingRepository.findNextBookingForItem(item.getId(), now);
-                    if (!nextBookings.isEmpty()) {
-                        dto.setNextBooking(BookingMapper.toShortDto(nextBookings.get(0)));
-                    }
+            dto.setComments(commentsByItemId.getOrDefault(item.getId(), List.of()));
 
-                    return dto;
-                })
-                .collect(Collectors.toList());
+            List<Booking> itemBookings = bookingsByItemId.getOrDefault(item.getId(), List.of());
+
+            Booking lastBooking = itemBookings.stream()
+                    .filter(b -> b.getStatus() == BookingStatus.APPROVED && b.getEnd().isBefore(now))
+                    .max(Comparator.comparing(Booking::getEnd))
+                    .orElse(null);
+
+            Booking nextBooking = itemBookings.stream()
+                    .filter(b -> b.getStatus() == BookingStatus.APPROVED && b.getStart().isAfter(now))
+                    .min(Comparator.comparing(Booking::getStart))
+                    .orElse(null);
+
+            if (lastBooking != null) {
+                dto.setLastBooking(BookingMapper.toShortDto(lastBooking));
+            }
+            if (nextBooking != null) {
+                dto.setNextBooking(BookingMapper.toShortDto(nextBooking));
+            }
+
+            return dto;
+        }).collect(Collectors.toList());
     }
 
     @Override

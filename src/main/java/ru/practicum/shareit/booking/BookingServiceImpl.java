@@ -46,13 +46,7 @@ public class BookingServiceImpl implements BookingService {
             throw new ValidationException("Start must be in the future");
         }
 
-        Booking booking = new Booking();
-        booking.setStart(requestDto.getStart());
-        booking.setEnd(requestDto.getEnd());
-        booking.setItem(item);
-        booking.setBooker(booker);
-        booking.setStatus(BookingStatus.WAITING);
-
+        Booking booking = BookingMapper.toBooking(requestDto, item, booker);
         return BookingMapper.toBookingDto(bookingRepository.save(booking));
     }
 
@@ -92,19 +86,20 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new NotFoundException("User with id " + userId + " not found"));
 
         LocalDateTime now = LocalDateTime.now();
-        List<Booking> bookings;
+        List<Booking> bookings = List.of();
 
-        switch (state.toUpperCase()) {
-            case "ALL" -> bookings = bookingRepository.findAllByBookerIdOrderByStartDesc(userId);
-            case "CURRENT" -> bookings = bookingRepository.findAllByBookerIdAndStartBeforeAndEndAfterOrderByStartDesc(
+        BookingState stateEnum = BookingState.from(state);
+
+        switch (stateEnum) {
+            case ALL -> bookings = bookingRepository.findAllByBookerIdOrderByStartDesc(userId);
+            case CURRENT -> bookings = bookingRepository.findAllByBookerIdAndStartBeforeAndEndAfterOrderByStartDesc(
                     userId, now, now);
-            case "PAST" -> bookings = bookingRepository.findAllByBookerIdAndEndBeforeOrderByStartDesc(userId, now);
-            case "FUTURE" -> bookings = bookingRepository.findAllByBookerIdAndStartAfterOrderByStartDesc(userId, now);
-            case "WAITING" -> bookings = bookingRepository.findAllByBookerIdAndStatusOrderByStartDesc(
+            case PAST -> bookings = bookingRepository.findAllByBookerIdAndEndBeforeOrderByStartDesc(userId, now);
+            case FUTURE -> bookings = bookingRepository.findAllByBookerIdAndStartAfterOrderByStartDesc(userId, now);
+            case WAITING -> bookings = bookingRepository.findAllByBookerIdAndStatusOrderByStartDesc(
                     userId, BookingStatus.WAITING);
-            case "REJECTED" -> bookings = bookingRepository.findAllByBookerIdAndStatusOrderByStartDesc(
+            case REJECTED -> bookings = bookingRepository.findAllByBookerIdAndStatusOrderByStartDesc(
                     userId, BookingStatus.REJECTED);
-            default -> throw new ValidationException("Unknown state: " + state);
         }
         return bookings.stream().map(BookingMapper::toBookingDto).collect(Collectors.toList());
     }
@@ -115,21 +110,20 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new NotFoundException("User with id " + ownerId + " not found"));
 
         LocalDateTime now = LocalDateTime.now();
-        List<Booking> bookings;
+        List<Booking> bookings = List.of();
 
-        switch (state.toUpperCase()) {
-            case "ALL" -> bookings = bookingRepository.findAllByItemOwnerIdOrderByStartDesc(ownerId);
-            case "CURRENT" ->
-                    bookings = bookingRepository.findAllByItemOwnerIdAndStartBeforeAndEndAfterOrderByStartDesc(
-                            ownerId, now, now);
-            case "PAST" -> bookings = bookingRepository.findAllByItemOwnerIdAndEndBeforeOrderByStartDesc(ownerId, now);
-            case "FUTURE" ->
-                    bookings = bookingRepository.findAllByItemOwnerIdAndStartAfterOrderByStartDesc(ownerId, now);
-            case "WAITING" -> bookings = bookingRepository.findAllByItemOwnerIdAndStatusOrderByStartDesc(
+        BookingState stateEnum = BookingState.from(state);
+
+        switch (stateEnum) {
+            case ALL -> bookings = bookingRepository.findAllByItemOwnerIdOrderByStartDesc(ownerId);
+            case CURRENT -> bookings = bookingRepository.findAllByItemOwnerIdAndStartBeforeAndEndAfterOrderByStartDesc(
+                    ownerId, now, now);
+            case PAST -> bookings = bookingRepository.findAllByItemOwnerIdAndEndBeforeOrderByStartDesc(ownerId, now);
+            case FUTURE -> bookings = bookingRepository.findAllByItemOwnerIdAndStartAfterOrderByStartDesc(ownerId, now);
+            case WAITING -> bookings = bookingRepository.findAllByItemOwnerIdAndStatusOrderByStartDesc(
                     ownerId, BookingStatus.WAITING);
-            case "REJECTED" -> bookings = bookingRepository.findAllByItemOwnerIdAndStatusOrderByStartDesc(
+            case REJECTED -> bookings = bookingRepository.findAllByItemOwnerIdAndStatusOrderByStartDesc(
                     ownerId, BookingStatus.REJECTED);
-            default -> throw new ValidationException("Unknown state: " + state);
         }
         return bookings.stream().map(BookingMapper::toBookingDto).collect(Collectors.toList());
     }
