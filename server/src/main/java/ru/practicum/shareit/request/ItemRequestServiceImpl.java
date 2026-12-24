@@ -6,7 +6,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.practicum.shareit.exception.NotFoundException;
-import ru.practicum.shareit.exception.ValidationException;
 import ru.practicum.shareit.item.ItemRepository;
 import ru.practicum.shareit.item.model.Item;
 import ru.practicum.shareit.request.dto.ItemRequestCreateDto;
@@ -33,10 +32,6 @@ public class ItemRequestServiceImpl implements ItemRequestService {
     public ItemRequestDto create(Long userId, ItemRequestCreateDto dto) {
         User requester = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User with id " + userId + " not found"));
-
-        if (dto.getDescription() == null || dto.getDescription().isBlank()) {
-            throw new ValidationException("Description cannot be empty");
-        }
 
         ItemRequest request = new ItemRequest();
         request.setDescription(dto.getDescription());
