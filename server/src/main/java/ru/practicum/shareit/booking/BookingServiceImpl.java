@@ -42,7 +42,7 @@ public class BookingServiceImpl implements BookingService {
         if (!requestDto.getEnd().isAfter(requestDto.getStart())) {
             throw new ValidationException("End must be after start");
         }
-        if (requestDto.getStart().isBefore(LocalDateTime.now())) {
+        if (requestDto.getStart().isBefore(LocalDateTime.now().minusSeconds(1))) {
             throw new ValidationException("Start must be in the future");
         }
 
